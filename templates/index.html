@@ -253,89 +253,12 @@
         }
 
         /**
-         * Gemini API를 호출하여 텍스트를 구조화된 JSON으로 변환합니다.
+         * 백엔드 API를 통해 Gemini API를 호출하여 텍스트를 구조화된 JSON으로 변환합니다.
+         * API 키는 서버에서 관리되므로 프론트엔드에는 노출되지 않습니다.
          */
         async function callGeminiApi(pdfText) {
-            const apiKey = "AIzaSyBdEXu-rQGnMnC4jllugGxL5huMQ81Q7PY";
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
-            
-            const systemPrompt = "당신은 교육 자료 분석 전문가입니다. 제공되는 텍스트에서 설문지 전체 제목과 설명을 먼저 추출하고, 모든 문항을 추출하여 JSON으로 구조화해 주세요. 문항 번호(1번, 2번, I-1, II-5 등)를 인식하고, 질문 유형을 정확히 구분해야 합니다. '기타', '기타 ( )', '기타 직접입력' 등이 있으면 hasOtherOption을 true로 설정하세요. 리커트 척도(매우그렇다, 그렇다, 보통이다 등)나 5점 척도는 LINEAR_SCALE로, '다음 중 여러 개를 고르시오'는 CHECKBOX로, '다음 중 하나를 고르시오'는 MULTIPLE_CHOICE로, 역할 표나 격자 형태는 MULTIPLE_CHOICE_GRID나 CHECKBOX_GRID로 분류하세요.";
-            const userQuery = `다음 텍스트에서 설문지 제목, 설명, 그리고 모든 문항을 추출해 JSON으로 만들어주세요. 문항 번호를 인식하고 각 문항의 유형을 정확히 판단해주세요. '기타' 옵션이 있으면 감지해주세요:\n\n${pdfText}`;
-            
-            const schema = {
-                type: "OBJECT",
-                properties: {
-                    "surveyTitle": {
-                        type: "STRING",
-                        description: "설문지 전체 제목 (예: '2025 학교평가 및 2026 학교교육과정 설계를 위한 설문'). 없으면 빈 문자열 ''"
-                    },
-                    "surveyDescription": {
-                        type: "STRING",
-                        description: "설문지 전체 설명 또는 안내문. 없으면 빈 문자열 ''"
-                    },
-                    "questions": {
-                        type: "ARRAY",
-                        items: {
-                            type: "OBJECT",
-                            properties: {
-                                "questionNumber": { 
-                            type: "STRING", 
-                            description: "문항 번호 (예: '1', '2', 'I-1', 'II-5'). 없으면 빈 문자열 ''"
-                        },
-                        "questionText": { 
-                            type: "STRING", 
-                            description: "지문, 문제 본문 전체 내용 (문항 번호 제외)"
-                        },
-                        "questionType": {
-                            type: "STRING",
-                            enum: [
-                                "MULTIPLE_CHOICE",  // 객관식 (단일 선택, 라디오 버튼)
-                                "CHECKBOX",         // 체크박스 (다중 선택)
-                                "DROPDOWN",         // 드롭다운
-                                "SHORT_ANSWER",     // 단답형
-                                "ESSAY",            // 서술형
-                                "LINEAR_SCALE",     // 선형 배율 (리커트 척도)
-                                "MULTIPLE_CHOICE_GRID",  // 객관식 그리드
-                                "CHECKBOX_GRID"     // 체크박스 그리드
-                            ],
-                            description: "질문 유형. 리커트 척도는 LINEAR_SCALE, 여러 개 선택은 CHECKBOX"
-                        },
-                        "options": {
-                            type: "ARRAY",
-                            description: "선택지 목록. 객관식, 체크박스, 드롭다운인 경우 필수. 주관식이면 빈 배열 [].",
-                            items: { type: "STRING" }
-                        },
-                        "hasOtherOption": {
-                            type: "BOOLEAN",
-                            description: "'기타', '기타 ( )', '기타 직접입력' 등이 있으면 true. 없으면 false"
-                        },
-                        "linearScale": {
-                            type: "OBJECT",
-                            description: "LINEAR_SCALE인 경우에만 사용. 리커트 척도의 최소값(1), 최대값(5), 왼쪽 레이블(예: '전혀 그렇지 않다'), 오른쪽 레이블(예: '매우 그렇다')",
-                            properties: {
-                                "min": { type: "INTEGER", description: "최소값 (보통 1)" },
-                                "max": { type: "INTEGER", description: "최대값 (보통 5)" },
-                                "minLabel": { type: "STRING", description: "왼쪽 레이블 (예: '전혀 그렇지 않다')" },
-                                "maxLabel": { type: "STRING", description: "오른쪽 레이블 (예: '매우 그렇다')" }
-                            }
-                        }
-                            },
-                            required: ["questionText", "questionType"]
-                        }
-                    }
-                },
-                required: ["questions"]
-            };
-            
-            const payload = {
-                contents: [{ parts: [{ text: userQuery }] }],
-                systemInstruction: { parts: [{ text: systemPrompt }] },
-                generationConfig: {
-                    responseMimeType: "application/json",
-                    responseSchema: schema,
-                    temperature: 0.1
-                }
-            };
+            // 백엔드 API 엔드포인트 사용
+            const apiUrl = '/api/analyze-pdf';
             
             // API 호출 (지수 백오프 재시도 포함)
             let response;
@@ -348,7 +271,7 @@
                     response = await fetch(apiUrl, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
+                        body: JSON.stringify({ pdfText: pdfText })
                     });
 
                     if (response.ok) break;
@@ -369,18 +292,17 @@
                 }
             }
 
-            if (!response.ok) throw new Error(`API 요청 실패: ${response.statusText}`);
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({ error: response.statusText }));
+                throw new Error(errorData.error || `API 요청 실패: ${response.statusText}`);
+            }
 
             const result = await response.json();
-            const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!jsonText) throw new Error('AI로부터 유효한 JSON 응답을 받지 못했습니다.');
-            
-            const parsedData = JSON.parse(jsonText);
             // 이전 버전 호환성: 배열이면 questions로 감싸기
-            if (Array.isArray(parsedData)) {
-                return { surveyTitle: "", surveyDescription: "", questions: parsedData };
+            if (Array.isArray(result)) {
+                return { surveyTitle: "", surveyDescription: "", questions: result };
             }
-            return parsedData;
+            return result;
         }
         
         function setLoading(isLoading, message) {

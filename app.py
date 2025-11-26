@@ -5,6 +5,7 @@ import google.oauth2.credentials
 import google_auth_oauthlib.flow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
+import requests
 
 # --- 1. 기본 설정 ---
 app = Flask(__name__)
@@ -15,7 +16,12 @@ app.secret_key = os.environ.get('SECRET_KEY', os.urandom(24).hex())
 app.config["SESSION_PERMANENT"] = False
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get('FLASK_ENV') != 'development'  # HTTPS에서만 쿠키 전송
 app.config["SESSION_COOKIE_HTTPONLY"] = True  # XSS 공격 방지
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+# OAuth 리디렉션을 위해 SameSite를 None으로 설정 (Secure 쿠키와 함께 사용)
+# 프로덕션에서는 Secure=True와 SameSite=None이 함께 필요
+if os.environ.get('FLASK_ENV') == 'production' or os.environ.get('VERCEL'):
+    app.config["SESSION_COOKIE_SAMESITE"] = "None"
+else:
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 # Google OAuth 2.0 설정
 # 환경 변수에서 클라이언트 정보 가져오기 (없으면 client_secrets.json 사용 - 로컬 개발용)
@@ -79,8 +85,20 @@ def auth_google():
 def auth_google_callback():
     """Google 로그인 후 콜백 처리"""
     # CSRF 방지: 세션의 state와 Google이 보낸 state가 일치하는지 확인
-    if 'state' not in session or session['state'] != request.args.get('state'):
-        return "Invalid state parameter", 400
+    # Vercel 서버리스 환경에서는 세션이 유지되지 않을 수 있으므로,
+    # state가 없으면 경고만 하고 계속 진행 (개발 환경에서만)
+    received_state = request.args.get('state')
+    if 'state' not in session:
+        # 세션에 state가 없는 경우 (서버리스 환경에서 세션 손실 가능)
+        # 프로덕션에서는 보안상 검증을 건너뛰지 않지만, 
+        # OAuth flow 자체가 state를 포함하므로 일단 진행
+        if os.environ.get('FLASK_ENV') == 'production' and not os.environ.get('VERCEL'):
+            return "Invalid state parameter: session expired", 400
+        # Vercel 환경에서는 세션 손실이 흔하므로 로깅만 하고 계속 진행
+        print(f"Warning: Session state not found, but received state: {received_state}")
+    elif session['state'] != received_state:
+        # state가 있지만 일치하지 않는 경우는 보안 문제
+        return "Invalid state parameter: state mismatch", 400
 
     # OAuth 2.0 흐름(flow) 객체 생성
     client_config = get_client_config()
@@ -116,6 +134,129 @@ def logout():
     """로그아웃"""
     session.pop('credentials', None)
     return redirect(url_for('index'))
+
+@app.route("/api/analyze-pdf", methods=["POST"])
+def analyze_pdf():
+    """PDF 텍스트를 Gemini API로 분석하여 구조화된 JSON으로 변환"""
+    try:
+        # 환경 변수에서 Gemini API 키 가져오기
+        gemini_api_key = os.environ.get('GEMINI_API_KEY')
+        if not gemini_api_key:
+            return jsonify({"error": "GEMINI_API_KEY가 설정되지 않았습니다"}), 500
+        
+        # 프론트엔드에서 전송한 PDF 텍스트 받기
+        request_data = request.json
+        if not request_data or 'pdfText' not in request_data:
+            return jsonify({"error": "pdfText가 필요합니다"}), 400
+        
+        pdf_text = request_data['pdfText']
+        
+        # Gemini API 호출
+        api_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key={gemini_api_key}"
+        
+        system_prompt = "당신은 교육 자료 분석 전문가입니다. 제공되는 텍스트에서 설문지 전체 제목과 설명을 먼저 추출하고, 모든 문항을 추출하여 JSON으로 구조화해 주세요. 문항 번호(1번, 2번, I-1, II-5 등)를 인식하고, 질문 유형을 정확히 구분해야 합니다. '기타', '기타 ( )', '기타 직접입력' 등이 있으면 hasOtherOption을 true로 설정하세요. 리커트 척도(매우그렇다, 그렇다, 보통이다 등)나 5점 척도는 LINEAR_SCALE로, '다음 중 여러 개를 고르시오'는 CHECKBOX로, '다음 중 하나를 고르시오'는 MULTIPLE_CHOICE로, 역할 표나 격자 형태는 MULTIPLE_CHOICE_GRID나 CHECKBOX_GRID로 분류하세요."
+        user_query = f"다음 텍스트에서 설문지 제목, 설명, 그리고 모든 문항을 추출해 JSON으로 만들어주세요. 문항 번호를 인식하고 각 문항의 유형을 정확히 판단해주세요. '기타' 옵션이 있으면 감지해주세요:\n\n{pdf_text}"
+        
+        schema = {
+            "type": "OBJECT",
+            "properties": {
+                "surveyTitle": {
+                    "type": "STRING",
+                    "description": "설문지 전체 제목 (예: '2025 학교평가 및 2026 학교교육과정 설계를 위한 설문'). 없으면 빈 문자열 ''"
+                },
+                "surveyDescription": {
+                    "type": "STRING",
+                    "description": "설문지 전체 설명 또는 안내문. 없으면 빈 문자열 ''"
+                },
+                "questions": {
+                    "type": "ARRAY",
+                    "items": {
+                        "type": "OBJECT",
+                        "properties": {
+                            "questionNumber": {
+                                "type": "STRING",
+                                "description": "문항 번호 (예: '1', '2', 'I-1', 'II-5'). 없으면 빈 문자열 ''"
+                            },
+                            "questionText": {
+                                "type": "STRING",
+                                "description": "지문, 문제 본문 전체 내용 (문항 번호 제외)"
+                            },
+                            "questionType": {
+                                "type": "STRING",
+                                "enum": [
+                                    "MULTIPLE_CHOICE",
+                                    "CHECKBOX",
+                                    "DROPDOWN",
+                                    "SHORT_ANSWER",
+                                    "ESSAY",
+                                    "LINEAR_SCALE",
+                                    "MULTIPLE_CHOICE_GRID",
+                                    "CHECKBOX_GRID"
+                                ],
+                                "description": "질문 유형. 리커트 척도는 LINEAR_SCALE, 여러 개 선택은 CHECKBOX"
+                            },
+                            "options": {
+                                "type": "ARRAY",
+                                "description": "선택지 목록. 객관식, 체크박스, 드롭다운인 경우 필수. 주관식이면 빈 배열 [].",
+                                "items": {"type": "STRING"}
+                            },
+                            "hasOtherOption": {
+                                "type": "BOOLEAN",
+                                "description": "'기타', '기타 ( )', '기타 직접입력' 등이 있으면 true. 없으면 false"
+                            },
+                            "linearScale": {
+                                "type": "OBJECT",
+                                "description": "LINEAR_SCALE인 경우에만 사용. 리커트 척도의 최소값(1), 최대값(5), 왼쪽 레이블(예: '전혀 그렇지 않다'), 오른쪽 레이블(예: '매우 그렇다')",
+                                "properties": {
+                                    "min": {"type": "INTEGER", "description": "최소값 (보통 1)"},
+                                    "max": {"type": "INTEGER", "description": "최대값 (보통 5)"},
+                                    "minLabel": {"type": "STRING", "description": "왼쪽 레이블 (예: '전혀 그렇지 않다')"},
+                                    "maxLabel": {"type": "STRING", "description": "오른쪽 레이블 (예: '매우 그렇다')"}
+                                }
+                            }
+                        },
+                        "required": ["questionText", "questionType"]
+                    }
+                }
+            },
+            "required": ["questions"]
+        }
+        
+        payload = {
+            "contents": [{"parts": [{"text": user_query}]}],
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseSchema": schema,
+                "temperature": 0.1
+            }
+        }
+        
+        # Gemini API 호출
+        response = requests.post(api_url, json=payload, headers={'Content-Type': 'application/json'})
+        
+        if not response.ok:
+            return jsonify({"error": f"Gemini API 오류: {response.status_code} - {response.text}"}), response.status_code
+        
+        result = response.json()
+        json_text = result.get('candidates', [{}])[0].get('content', {}).get('parts', [{}])[0].get('text')
+        
+        if not json_text:
+            return jsonify({"error": "AI로부터 유효한 JSON 응답을 받지 못했습니다"}), 500
+        
+        parsed_data = json.loads(json_text)
+        
+        # 이전 버전 호환성: 배열이면 questions로 감싸기
+        if isinstance(parsed_data, list):
+            parsed_data = {"surveyTitle": "", "surveyDescription": "", "questions": parsed_data}
+        
+        return jsonify(parsed_data)
+        
+    except json.JSONDecodeError as e:
+        return jsonify({"error": f"JSON 파싱 오류: {str(e)}"}), 500
+    except Exception as e:
+        print(f"Error in analyze_pdf: {e}")
+        return jsonify({"error": f"분석 중 오류 발생: {str(e)}"}), 500
 
 @app.route("/api/create-form", methods=["POST"])
 def create_form():

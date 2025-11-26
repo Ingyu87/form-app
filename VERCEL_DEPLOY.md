@@ -28,7 +28,7 @@ Vercel 대시보드에서 다음 환경 변수들을 설정해야 합니다:
 ```
 이름: GOOGLE_CLIENT_ID
 값: (Google Cloud Console의 클라이언트 ID)
-예: 52859254833-2psonv27ih0o2os31bak5g0v8prj2b27.apps.googleusercontent.com
+예: YOUR_CLIENT_ID.apps.googleusercontent.com
 ```
 **용도**: Google OAuth 클라이언트 ID
 
@@ -36,7 +36,7 @@ Vercel 대시보드에서 다음 환경 변수들을 설정해야 합니다:
 ```
 이름: GOOGLE_CLIENT_SECRET
 값: (Google Cloud Console의 클라이언트 비밀번호)
-예: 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
+예: YOUR_CLIENT_SECRET
 ```
 **용도**: Google OAuth 클라이언트 비밀번호
 
@@ -167,5 +167,11 @@ form-app/
 - [Vercel Python 문서](https://vercel.com/docs/functions/serverless-functions/runtimes/python)
 - [Flask 공식 문서](https://flask.palletsprojects.com/)
 - [Google OAuth 2.0 문서](https://developers.google.com/identity/protocols/oauth2)
+
+
+
+
+
+
 
 
