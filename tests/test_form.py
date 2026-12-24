@@ -77,6 +77,20 @@ def test_state_required_and_logout(auth):
     assert not auth.get("/api/status").json["signedIn"]
 
 
+def test_korean_school_download(client):
+    from urllib.parse import quote
+    from pathlib import Path
+    legal = Path(app.app.static_folder) / "legal"
+    doc, = legal.glob("*.hwpx")
+    for name in (doc.name, quote(doc.name), quote(quote(doc.name)), "checklist.hwpx"):
+        response = client.get("/legal/" + name)
+        assert response.data == doc.read_bytes()
+        assert "attachment" in response.headers["Content-Disposition"]
+        assert quote(doc.name) in response.headers["Content-Disposition"]
+    assert client.get("/legal/legal-content.js").status_code == 200
+    assert client.get("/legal/not-a-document.txt").status_code == 404
+
+
 @pytest.mark.parametrize("n", [3,5,7])
 @pytest.mark.parametrize("kind,google_type", [("MULTIPLE_CHOICE_GRID","RADIO"),("CHECKBOX_GRID","CHECKBOX")])
 def test_grid(n,kind,google_type):

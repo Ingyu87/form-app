@@ -115,9 +115,20 @@ def terms():
     return send_from_directory(app.static_folder, request.path[1:])
 
 
-@app.get("/legal/<name>")
+@app.get("/legal/legal-content.js")
+def legal_content():
+    return send_from_directory(Path(app.static_folder) / "legal", "legal-content.js")
+
+
+@app.get("/legal/<name>.hwpx")
 def school(name):
-    return send_from_directory(Path(app.static_folder) / "legal", name, as_attachment=name.endswith(".hwpx"))
+    # The serverless WSGI adapter may re-encode the Korean download path.
+    # Resolve this app's one checklist from its package, never from the URL.
+    directory = Path(app.static_folder) / "legal"
+    checklist, = directory.glob("*.hwpx")
+    return send_from_directory(directory, checklist.name, as_attachment=True,
+                               download_name="학운위_필수체크리스트_PDF 문항 분석 및 폼 생성기.hwpx",
+                               mimetype="application/vnd.hancom.hwpx")
 
 
 def auth_result(success, message):
