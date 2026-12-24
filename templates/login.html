@@ -1,3 +1,19 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Google 계정 연결 · 설문 편집실</title><link rel="stylesheet" href="/static/editor.css"></head>
-<body><main class="login paper"><h1>{{ "Google 계정을 연결했습니다." if success else "Google 연결 안내" }}</h1><p>{{message}}</p><p>이 창은 닫아도 됩니다.</p><a href="/">새 편집 창 열기</a></main></body></html>
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Google 계정 연결 · 설문 편집실</title>
+  <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/editor.css">
+</head>
+<body class="loginPage">
+  <header class="loginBrand"><img src="/static/mark.svg" width="38" height="38" alt="">설문 편집실</header>
+  <main class="login paper">
+    <section><h1>{{ "Google 계정을 연결했습니다." if success else "Google 연결 안내" }}</h1>
+      <p>{{message}}</p><p>이 창은 닫아도 됩니다.</p>
+    </section>
+    <a href="/">새 편집 창 열기 ↗</a>
+  </main>
+</body>
+</html>
