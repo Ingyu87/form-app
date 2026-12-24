@@ -51,12 +51,12 @@ Vercel 대시보드에서 다음 환경 변수들을 설정해야 합니다:
 - 배포 후 생성된 도메인을 확인하고 `GOOGLE_REDIRECT_URI`를 업데이트해야 합니다.
 - Google Cloud Console의 "승인된 리디렉션 URI"에도 동일한 URL을 추가해야 합니다.
 
-#### **GEMINI_API_KEY** (선택사항)
+#### **OPENAI_API_KEY** (선택사항)
 ```
-이름: GEMINI_API_KEY
-값: (Gemini API 키)
+이름: OPENAI_API_KEY
+값: (OpenAI API 키)
 ```
-**용도**: 프론트엔드에서 Gemini API 호출 시 사용 (현재는 프론트엔드에 하드코딩되어 있지만, 보안을 위해 환경 변수로 이동 권장)
+**용도**: 서버에서 교사가 확인한 발췌문만 OpenAI Responses API로 보냅니다. 설정하지 않아도 문항을 편집할 수 있습니다.
 
 ## 📝 Google Cloud Console 설정
 
@@ -167,11 +167,3 @@ form-app/
 - [Vercel Python 문서](https://vercel.com/docs/functions/serverless-functions/runtimes/python)
 - [Flask 공식 문서](https://flask.palletsprojects.com/)
 - [Google OAuth 2.0 문서](https://developers.google.com/identity/protocols/oauth2)
-
-
-
-
-
-
-
-

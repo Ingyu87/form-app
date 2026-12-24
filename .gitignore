@@ -38,3 +38,6 @@ Thumbs.db
 .vercel
 
 
+.env.*
+!.env.example
+.pytest_cache/

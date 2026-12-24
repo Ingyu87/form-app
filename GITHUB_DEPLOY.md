@@ -75,7 +75,7 @@ git push -u origin main
    SECRET_KEY=여기에_랜덤_문자열_입력 (예: python -c "import secrets; print(secrets.token_hex(32))")
    GOOGLE_CLIENT_ID=YOUR_CLIENT_ID (Google Cloud Console에서 확인)
    GOOGLE_CLIENT_SECRET=YOUR_CLIENT_SECRET (Google Cloud Console에서 확인)
-   GEMINI_API_KEY=YOUR_GEMINI_API_KEY (선택사항, Google AI Studio에서 발급)
+   OPENAI_API_KEY=YOUR_OPENAI_API_KEY (선택사항, OpenAI에서 발급)
    GOOGLE_REDIRECT_URI=https://YOUR_VERCEL_APP.vercel.app/auth/google/callback
    FLASK_ENV=production
    ```
@@ -102,7 +102,7 @@ vercel
 vercel env add SECRET_KEY
 vercel env add GOOGLE_CLIENT_ID
 vercel env add GOOGLE_CLIENT_SECRET
-vercel env add GEMINI_API_KEY
+vercel env add OPENAI_API_KEY
 vercel env add GOOGLE_REDIRECT_URI
 vercel env add FLASK_ENV
 
@@ -166,10 +166,3 @@ Vercel이 자동으로 GitHub 푸시를 감지하여 재배포합니다!
 ### 환경 변수 인식 안 됨
 - Vercel 대시보드에서 환경 변수가 제대로 설정되었는지 확인
 - 환경 변수 변경 후 재배포 필요
-
-
-
-
-
-
-

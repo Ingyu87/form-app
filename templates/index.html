@@ -1,320 +1,87 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDF 문항 분석 및 폼 생성기</title>
-    <!-- Tailwind CSS 로드 -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- pdf.js 라이브러리 로드 -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
-    <script>
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
-    </script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
-        .spinner {
-            border: 4px solid rgba(0, 0, 0, 0.1); width: 36px; height: 36px;
-            border-radius: 50%; border-left-color: #09f;
-            animation: spin 1s ease infinite;
-        }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>설문 편집실 · PDF 문항 분석 및 폼 생성기</title>
+  <meta name="description" content="PDF에서 문항을 읽고 보기와 척도를 확인한 뒤 내 Google 계정에 설문지를 만듭니다.">
+  <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/editor.css">
+  <script type="module" src="/static/editor.js"></script>
 </head>
-<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
-
-    <div class="bg-white w-full max-w-3xl rounded-xl shadow-lg p-8">
-        
-        <!-- 로그인/로그아웃 버튼 -->
-        <div class="flex justify-end mb-4">
-            <!-- 
-                서버가 템플릿을 렌더링할 때 'logged_in' 변수를 주입합니다.
-                Jinja2 템플릿 구문입니다.
-            -->
-            {% if logged_in %}
-                <a href="/logout" class="bg-red-500 text-white text-sm font-semibold py-2 px-4 rounded-lg hover:bg-red-600 transition-colors">
-                    Google 로그아웃
-                </a>
-            {% else %}
-                <a href="/auth/google" class="bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors flex items-center space-x-2">
-                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12s5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24s8.955,20,20,20s20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"></path><path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"></path><path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"></path><path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.574l6.19,5.238C39.99,36.596,44,31.014,44,24C44,22.659,43.862,21.35,43.611,20.083z"></path></svg>
-                    <span>Google 계정으로 로그인</span>
-                </a>
-            {% endif %}
+<body data-login="{{signedIn|int}}" data-google="{{googleReady|int}}" data-ai="{{aiReady|int}}">
+<header><div class="wrap top">
+  <h1><img src="/static/mark.svg" width="38" height="38" alt="">설문 편집실</h1>
+  <div class="files">
+    <button id="fresh">새 설문</button>
+    <button id="sample">예시 보기</button>
+    <button id="load">불러오기</button><input id="json" type="file" accept=".json,application/json" hidden>
+    <button id="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3V15 M7 10L12 15 17 10 M4 16V20H20V16"/></svg>파일 저장</button>
+  </div>
+  <div class="account"><a id="login" class="button" href="/auth/google" target="_blank" rel="noopener">Google 연결</a><button id="logout" hidden>연결 해제</button></div>
+</div></header>
+<main class="wrap">
+  <noscript>설문을 편집하려면 브라우저의 자바스크립트를 켜 주세요.</noscript>
+  <div id="notice" class="notice" role="status" tabindex="-1" hidden><span id="message"></span> <a id="editorLink" target="_blank" rel="noreferrer" hidden>Google에서 초안 열기 ↗</a><button id="dismiss" aria-label="알림 닫기">×</button></div>
+  <div class="workspace">
+    <details class="source" id="sourcePanel" open>
+      <summary><span><span class="step">01</span> 원문 확인</span><span class="local">기기에서 읽기</span></summary>
+      <section>
+        <button id="pick" class="pick">
+          <svg viewBox="0 0 44 48" aria-hidden="true"><path d="M8 3h18l10 10v30H8z" fill="white"/><path d="M26 3v10h10M15 22h14m-14 7h14m-14 7h7"/><circle cx="35" cy="37" r="8" fill="#00735e"/><path d="M31 37h8m-4-4v8" stroke="white"/></svg>
+          <span><strong id="filename">PDF 또는 텍스트 열기</strong><small>이곳에 끌어 놓아도 됩니다.</small></span>
+        </button>
+        <input type="file" id="file" accept=".pdf,.txt,application/pdf,text/plain" hidden>
+        <div class="pair"><label for="excerpt">사용할 발췌문</label><span id="count"></span></div>
+        <textarea id="excerpt" rows="9" spellcheck="false" placeholder="원문을 여기에 붙여 넣어도 됩니다.&#10;이름, 학교, 연락처와 답안은 지워 주세요."></textarea>
+        <div class="pair"><button id="trim" class="text" title="먼저 발췌문에서 사용할 범위를 선택하세요">선택한 부분만 남기기</button><button id="clear" class="text">비우기</button></div>
+        <div class="ai">
+          <div id="aiHelp" class="help"></div>
+          <label class="check" id="aiCheck"><input type="checkbox" id="consent">개인정보와 답안을 지웠습니다. 위 글만 OpenAI에 보냅니다.</label>
+          <button id="analyze" class="solid full">GPT로 문항 정리</button>
         </div>
-        
-        <header class="text-center mb-8">
-            <h1 class="text-3xl font-bold text-gray-800">PDF 문항 분석 및 폼 생성기</h1>
-            <p class="text-gray-600 mt-2">PDF 시험지를 Google Form으로 자동 변환합니다.</p>
-        </header>
-
-        <!-- 로그인 필요 알림 -->
-        {% if not logged_in %}
-        <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded-r-lg mb-6">
-            <p class="text-yellow-700">Google 폼을 생성하려면 먼저 'Google 계정으로 로그인'을 해주세요.</p>
+      </section>
+    </details>
+    <section class="paper" id="paper">
+      <div class="paperhead">
+        <h2><span class="step">02</span> 설문지 <small id="isSample" hidden>예시</small></h2>
+        <div class="switch"><button id="edit" aria-pressed="true">문항 편집</button><button id="preview" aria-pressed="false">미리보기</button></div>
+      </div>
+      <section id="editing">
+        <div class="headingFields">
+          <input id="title" maxlength="150" aria-label="설문 제목" placeholder="설문 제목을 입력하세요">
+          <textarea id="description" rows="2" maxlength="3000" aria-label="설문 설명" placeholder="응답자에게 전할 안내를 적으세요. (선택)"></textarea>
         </div>
-        {% endif %}
-
-        <!-- 메인 앱 영역 (로그인 시 활성화) -->
-        <div id="main-app" class_="{{ 'opacity-50 pointer-events-none' if not logged_in else '' }}">
-            <!-- 0. 설문지 제목 및 설명 입력 -->
-            <div class="mb-6">
-                <label for="survey-title" class="block text-sm font-medium text-gray-700 mb-2">설문지 제목 (선택사항):</label>
-                <input type="text" id="survey-title" placeholder="예: 2025 학교평가 설문" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" {% if not logged_in %}disabled{% endif %}>
-            </div>
-            <div class="mb-6">
-                <label for="survey-description" class="block text-sm font-medium text-gray-700 mb-2">설문지 설명 (선택사항):</label>
-                <textarea id="survey-description" rows="3" placeholder="설문지에 대한 설명을 입력하세요" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" {% if not logged_in %}disabled{% endif %}></textarea>
-            </div>
-            
-            <!-- 1. 파일 업로드 섹션 -->
-            <div class="mb-6">
-                <label for="pdf-upload" class="block text-sm font-medium text-gray-700 mb-2">PDF 파일 업로드:</label>
-                <input type="file" id="pdf-upload" accept=".pdf" class="block w-full text-sm text-gray-500
-                    file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0
-                    file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700
-                    hover:file:bg-blue-100 transition-colors duration-200
-                " {% if not logged_in %}disabled{% endif %}>
-            </div>
-
-            <!-- 2. 실행 버튼 -->
-            <button id="extract-button" class="w-full bg-blue-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-blue-700 transition-all duration-200 flex items-center justify-center space-x-2 disabled:opacity-50" {% if not logged_in %}disabled{% endif %}>
-                <span>1. AI로 문항 분석하기</span>
-            </button>
-
-            <!-- 3. 로딩 및 결과 표시 -->
-            <div id="status-area" class="mt-6 text-center">
-                <div id="loading-spinner" class="hidden mx-auto spinner"></div>
-                <p id="status-message" class="text-gray-500 mt-2"></p>
-            </div>
-
-            <!-- 4. 폼 생성 버튼 (분석 완료 후 표시) -->
-            <button id="create-form-button" class="hidden w-full bg-green-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-green-700 transition-all duration-200 flex items-center justify-center space-x-2 mt-4">
-                <span>2. Google Form 생성하기</span>
-            </button>
-
-            <!-- 5. 결과 (JSON) 출력 영역 -->
-            <div id="result-area" class="mt-8 hidden">
-                <h3 class="text-xl font-semibold text-gray-800 mb-4">AI 분석 결과 (JSON)</h3>
-                <pre id="json-output" class="bg-gray-900 text-white text-sm rounded-lg p-6 overflow-x-auto w-full"></pre>
-            </div>
+        <div class="navrow">
+          <div class="numbers" aria-label="문항 이동" id="numbers"></div>
+          <button id="add">＋ 문항 추가</button>
         </div>
-
-    </div>
-
-    <script>
-        const uploadInput = document.getElementById('pdf-upload');
-        const extractButton = document.getElementById('extract-button');
-        const createFormButton = document.getElementById('create-form-button');
-        const loadingSpinner = document.getElementById('loading-spinner');
-        const statusMessage = document.getElementById('status-message');
-        const resultArea = document.getElementById('result-area');
-        const jsonOutput = document.getElementById('json-output');
-        const surveyTitleInput = document.getElementById('survey-title');
-
-        let pdfFile = null;
-        let extractedJsonData = null; // AI가 분석한 JSON 데이터를 저장할 변수
-
-        uploadInput.addEventListener('change', (event) => {
-            pdfFile = event.target.files[0];
-            if (pdfFile) {
-                statusMessage.textContent = `파일 선택됨: ${pdfFile.name}`;
-                resultArea.classList.add('hidden');
-                createFormButton.classList.add('hidden');
-                extractedJsonData = null;
-                
-                // 파일 이름(확장자 제외)을 설문지 제목에 자동 입력
-                const fileName = pdfFile.name;
-                const fileNameWithoutExt = fileName.replace(/\.pdf$/i, '');
-                if (surveyTitleInput && !surveyTitleInput.value) {
-                    surveyTitleInput.value = fileNameWithoutExt;
-                }
-            }
-        });
-
-        extractButton.addEventListener('click', handleAnalysis);
-        createFormButton.addEventListener('click', handleFormCreation);
-
-        /**
-         * 1. PDF 텍스트 추출 및 AI 분석 실행
-         */
-        async function handleAnalysis() {
-            if (!pdfFile) {
-                statusMessage.textContent = '먼저 PDF 파일을 선택해주세요.';
-                return;
-            }
-
-            setLoading(true, 'PDF 파일을 읽는 중...');
-            resultArea.classList.add('hidden');
-            createFormButton.classList.add('hidden');
-            extractedJsonData = null;
-
-            try {
-                // 1. PDF에서 텍스트 추출
-                const pdfText = await extractTextFromPdf(pdfFile);
-                if (!pdfText.trim()) {
-                    setLoading(false, 'PDF에서 텍스트를 추출할 수 없습니다. 이미지로 된 PDF는 아닌지 확인해주세요.');
-                    return;
-                }
-
-                // 2. AI에게 텍스트 전송 및 문항 분석
-                setLoading(true, 'AI가 문항을 분석 중입니다... (최대 1분 소요)');
-                const structuredQuestions = await callGeminiApi(pdfText);
-
-                // 3. 결과 저장 및 표시
-                extractedJsonData = structuredQuestions; // 결과 저장
-                jsonOutput.textContent = JSON.stringify(structuredQuestions, null, 2);
-                resultArea.classList.remove('hidden');
-                createFormButton.classList.remove('hidden'); // 폼 생성 버튼 표시
-                setLoading(false, 'AI 문항 분석 완료! "Google Form 생성하기" 버튼을 눌러주세요.');
-
-            } catch (error) {
-                console.error('분석 중 오류 발생:', error);
-                setLoading(false, `분석 오류: ${error.message}`);
-            }
-        }
-
-        /**
-         * 2. 백엔드 API로 JSON을 보내 Google Form 생성 요청
-         */
-        async function handleFormCreation() {
-            if (!extractedJsonData) {
-                statusMessage.textContent = '먼저 문항 분석을 실행해주세요.';
-                return;
-            }
-
-            setLoading(true, 'Google Form을 생성 중입니다... 잠시만 기다려주세요.');
-            createFormButton.disabled = true;
-
-            try {
-                // 설문지 제목과 설명 가져오기
-                const surveyTitle = document.getElementById('survey-title').value || (extractedJsonData.surveyTitle || '');
-                const surveyDescription = document.getElementById('survey-description').value || (extractedJsonData.surveyDescription || '');
-                
-                // 문항 데이터 준비 (questions 배열 또는 전체 객체)
-                const questionsData = extractedJsonData.questions || extractedJsonData;
-                
-                // 백엔드로 전송할 데이터
-                const formData = {
-                    surveyTitle: surveyTitle,
-                    surveyDescription: surveyDescription,
-                    questions: questionsData
-                };
-                
-                const response = await fetch('/api/create-form', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(formData)
-                });
-
-                const result = await response.json();
-
-                if (!response.ok) {
-                    // 401(인증 안됨) 또는 500(서버 오류)
-                    throw new Error(result.error || `서버 오류: ${response.status}`);
-                }
-                
-                // 성공!
-                setLoading(false, 'Google Form 생성 완료!');
-                // 폼 링크를 새 탭에서 열기
-                window.open(result.form_url, '_blank');
-                statusMessage.innerHTML = `폼 생성 완료! <a href="${result.form_url}" target="_blank" class="text-blue-600 font-bold underline">여기서 확인하세요</a>`;
-
-
-            } catch (error) {
-                console.error('폼 생성 중 오류 발생:', error);
-                if (error.message.includes("Not authenticated") || error.message.includes("log in again")) {
-                     setLoading(false, '인증이 만료되었습니다. 로그아웃 후 다시 로그인해주세요.');
-                } else {
-                     setLoading(false, `폼 생성 오류: ${error.message}`);
-                }
-            } finally {
-                createFormButton.disabled = false;
-            }
-        }
-
-        /**
-         * pdf.js를 사용하여 PDF 파일에서 텍스트를 추출합니다.
-         */
-        async function extractTextFromPdf(file) {
-            const arrayBuffer = await file.arrayBuffer();
-            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-            let allText = '';
-            for (let i = 1; i <= pdf.numPages; i++) {
-                const page = await pdf.getPage(i);
-                const textContent = await page.getTextContent();
-                const pageText = textContent.items.map(item => item.str).join(' ');
-                allText += pageText + '\n\n';
-            }
-            return allText;
-        }
-
-        /**
-         * 백엔드 API를 통해 Gemini API를 호출하여 텍스트를 구조화된 JSON으로 변환합니다.
-         * API 키는 서버에서 관리되므로 프론트엔드에는 노출되지 않습니다.
-         */
-        async function callGeminiApi(pdfText) {
-            // 백엔드 API 엔드포인트 사용
-            const apiUrl = '/api/analyze-pdf';
-            
-            // API 호출 (지수 백오프 재시도 포함)
-            let response;
-            let retries = 0;
-            const maxRetries = 5;
-            let delay = 1000;
-
-            while (retries < maxRetries) {
-                try {
-                    response = await fetch(apiUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ pdfText: pdfText })
-                    });
-
-                    if (response.ok) break;
-                    
-                    if (response.status === 429 || response.status >= 500) {
-                        retries++;
-                        await new Promise(resolve => setTimeout(resolve, delay));
-                        delay *= 2;
-                    } else {
-                        const errorBody = await response.text();
-                        throw new Error(`API Error ${response.status}: ${errorBody}`);
-                    }
-                } catch (error) {
-                    if (retries >= maxRetries - 1) throw error;
-                    retries++;
-                    await new Promise(resolve => setTimeout(resolve, delay));
-                    delay *= 2;
-                }
-            }
-
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({ error: response.statusText }));
-                throw new Error(errorData.error || `API 요청 실패: ${response.statusText}`);
-            }
-
-            const result = await response.json();
-            // 이전 버전 호환성: 배열이면 questions로 감싸기
-            if (Array.isArray(result)) {
-                return { surveyTitle: "", surveyDescription: "", questions: result };
-            }
-            return result;
-        }
-        
-        function setLoading(isLoading, message) {
-            extractButton.disabled = isLoading;
-            if (isLoading) {
-                loadingSpinner.classList.remove('hidden');
-                statusMessage.textContent = message;
-            } else {
-                loadingSpinner.classList.add('hidden');
-                statusMessage.textContent = message;
-            }
-        }
-    </script>
-</body>
-</html>
+        <section class="question">
+          <div class="pair">
+            <h3 id="position"></h3>
+            <div class="actions">
+              <button id="up" title="앞으로 이동" aria-label="문항 앞으로 이동">↑</button>
+              <button id="down" title="뒤로 이동" aria-label="문항 뒤로 이동">↓</button>
+              <button id="copy">복제</button><button id="remove">삭제</button>
+            </div>
+          </div>
+          <div class="qtype"><label>원문 번호<input id="number" maxlength="32" placeholder="선택"></label>
+            <label>문항 유형<select id="type"></select></label>
+            <label class="check"><input id="required" type="checkbox">필수 응답</label>
+          </div>
+          <label class="prompt">질문<textarea id="question" rows="2" maxlength="2000" placeholder="예) 수업에서 어떤 활동이 가장 기억에 남나요?"></textarea></label>
+          <div id="fields"></div>
+        </section>
+        <div class="bottom"><span id="progress"></span><button class="solid" id="goPreview">설문지 확인하기 →</button></div>
+      </section>
+      <section id="review" hidden>
+        <div id="previewBody" tabindex="0" aria-label="설문지 미리보기"></div>
+        <p id="reviewHelp" class="help"></p>
+        <label class="check"><input type="checkbox" id="reviewed">제목·설명·문항을 원문과 대조했고 개인정보와 답안이 없는지 확인했습니다.</label>
+        <button class="full solid" id="create">Google 설문지 초안 만들기</button>
+      </section>
+    </section>
+  </div>
+</main>
+<footer class="wrap"><span>© 2026 Ingyu's AI World. All rights reserved.</span><nav><a href="/terms.html" target="_blank" rel="noopener">이용약관</a><a href="/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a><a href="/terms.html#school" target="_blank" rel="noopener">학운위 자료</a></nav></footer>
+</body></html>

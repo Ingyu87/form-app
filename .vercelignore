@@ -20,3 +20,7 @@ client_secrets.json
 
 
 
+.env
+.env.*
+tests/
+.pytest_cache/

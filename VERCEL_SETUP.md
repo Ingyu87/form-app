@@ -31,7 +31,7 @@
 | `SECRET_KEY` | 랜덤 문자열 | Flask 세션 암호화용 (아래 참고) |
 | `GOOGLE_CLIENT_ID` | `YOUR_CLIENT_ID` | Google OAuth 클라이언트 ID (Google Cloud Console에서 확인) |
 | `GOOGLE_CLIENT_SECRET` | `YOUR_CLIENT_SECRET` | Google OAuth 클라이언트 시크릿 (Google Cloud Console에서 확인) |
-| `GEMINI_API_KEY` | `YOUR_GEMINI_API_KEY` | Google Gemini API 키 (선택사항, Google AI Studio에서 발급) |
+| `OPENAI_API_KEY` | `YOUR_OPENAI_API_KEY` | OpenAI API 키 (선택사항, OpenAI에서 발급) |
 | `GOOGLE_REDIRECT_URI` | `https://YOUR_APP.vercel.app_IN/auth/google/callback` | **배포 후 실제 URL로 변경 필요!** |
 | `FLASK_ENV` | `production` | Flask 환경 설정 |
 
@@ -117,10 +117,3 @@ Vercel이 자동으로 GitHub 푸시를 감지하여 재배포합니다!
 - [Vercel 공식 문서](https://vercel.com/docs)
 - [Flask 배포 가이드](https://vercel.com/docs/frameworks/python)
 - 자세한 가이드: `VERCEL_DEPLOY.md` 참고
-
-
-
-
-
-
-
