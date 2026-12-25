@@ -183,6 +183,26 @@ def logout():
     return jsonify(ok=True)
 
 
+
+def reserve_ai(body):
+    import hmac
+    import requests
+    if body.get('model') != 'gpt-4.1-mini' or not 0 < body.get('max_output_tokens',0) <= 9000 or len(json.dumps(body,ensure_ascii=False).encode()) > 100000:
+        return False
+    key = os.environ.get('CLASSROOM_BUDGET_SECRET','').strip().encode()
+    if len(key) != 64:
+        return False
+    stamp = int(time.time()*1000)
+    raw = f'v1|long|{stamp}|{secrets.token_hex(16)}'
+    def sign(data):
+        return hmac.new(key,data.encode(),hashlib.sha256).hexdigest()
+    reply = requests.post('https://learncompass2.vercel.app/api/ai-budget', data=raw,
+            headers={'content-type':'text/plain','x-budget-signature':sign(raw)},
+            allow_redirects=False,timeout=(3,9))
+    now = int(time.time()*1000)
+    return (reply.status_code==200 and hmac.compare_digest(reply.json().get('receipt',''),sign('ok|'+raw))
+            and now-stamp<15000 and (now+32400000)//86400000==(stamp+32400000)//86400000)
+
 @app.post("/api/analyze-pdf")
 def analyze_pdf():
     key = os.getenv("OPENAI_API_KEY", "").strip()
@@ -206,7 +226,10 @@ def analyze_pdf():
             return error("분석 요청이 많아요. 잠시 후 다시 시도하세요.", 429)
         AI_CALLS.append(now)
     try:
-        reply = requests.post("https://api.openai.com/v1/responses", json=gpt_body(excerpt),
+        body = gpt_body(excerpt)
+        if not reserve_ai(body):
+            return error("지금은 AI 분석을 사용할 수 없어요. 직접 문항을 작성하거나 나중에 다시 시도하세요.", 429)
+        reply = requests.post("https://api.openai.com/v1/responses", json=body,
                               headers={"Authorization": "Bearer " + key}, timeout=(5, 45), allow_redirects=False)
         if reply.status_code == 429:
             return error("지금은 AI 분석 요청이 많아요. 잠시 후 다시 시도하세요.", 429)
