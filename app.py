@@ -193,7 +193,7 @@ def reserve_ai(body):
     if len(key) != 64:
         return False
     stamp = int(time.time()*1000)
-    raw = f'v1|long|{stamp}|{secrets.token_hex(16)}'
+    raw = f'v3|long|{stamp}|{secrets.token_hex(16)}|-|form|t'
     def sign(data):
         return hmac.new(key,data.encode(),hashlib.sha256).hexdigest()
     reply = requests.post('https://learncompass2.vercel.app/api/ai-budget', data=raw,
